@@ -1,12 +1,12 @@
 import Lean
 
 /-!
-# OEIS A362861, Conjecture 2
+# OEIS A362861, Conjecture 2 and the first part of Conjecture 1(ii)
 
 https://oeis.org/A362861
 
 Verify with `lean +leanprover/lean4:v4.33.1 --trust=0 A362861.lean`.
-The final theorem is `A362861.conjecture_two`.
+The results are `A362861.conjecture_two` and `A362861.all_even_base_three_seven`.
 
 Reserve blocks of sums with a common first power and distinct second powers.
 A residue argument keeps these terms separate from two families of pairs,
@@ -664,3 +664,67 @@ theorem conjecture_two (k m : Nat) (hk : 1 < k) (hm : 1 < m)
 end A362861
 
 #print axioms A362861.conjecture_two
+
+
+namespace A362861
+
+open A362743Growth A362743Seed
+
+private theorem base37Seed : Covers (fun x => PowerSum 3 7 (2*x) ∧
+    ¬ Reserved 3 3 [1,7] (2*x)) 0 20 := by
+  have empty : Covers (fun _ => False) 0 0 := by
+    intro n _ hn
+    exact ⟨[], by simp, by simp, by simpa using (show n=0 by omega).symm⟩
+  have c₁ := extendOne (b:=1) (by decide : ¬ False) (by decide) (by decide) empty
+  have c₂ := extendOne (b:=2) (by decide : ¬ (False ∨ 2=1)) (by decide) (by decide) c₁
+  have c₄ := extendOne (b:=4) (by decide : ¬ ((False ∨ 4=1) ∨ 4=2))
+    (by decide) (by decide) c₂
+  have c₅ := extendOne (b:=5) (by decide : ¬ (((False ∨ 5=1) ∨ 5=2) ∨ 5=4))
+    (by decide) (by decide) c₄
+  have c₈ := extendOne (b:=8) (by decide : ¬ ((((False ∨ 8=1) ∨ 8=2) ∨ 8=4) ∨ 8=5))
+    (by decide) (by decide) c₅
+  apply c₈.mono
+  intro x hx
+  change ((((False ∨ x=1) ∨ x=2) ∨ x=4) ∨ x=5) ∨ x=8 at hx
+  have hbound : x ≤ 8 := by
+    rcases hx with ((((h | rfl) | rfl) | rfl) | rfl) | rfl
+    · exact h.elim
+    all_goals decide
+  refine ⟨?_, ?_⟩
+  · rcases hx with ((((h | rfl) | rfl) | rfl) | rfl) | rfl
+    · exact h.elim
+    · exact ⟨0,0,by decide⟩
+    · exact ⟨1,0,by decide⟩
+    · exact ⟨0,1,by decide⟩
+    · exact ⟨2,0,by decide⟩
+    · exact ⟨2,1,by decide⟩
+  · rintro ⟨i,hi⟩
+    obtain ⟨c,_,hc⟩ := List.mem_map.mp hi
+    have h := Nat.pow_le_pow_right (by decide : 0 < 3) (by omega : 3 ≤ 3+i)
+    change 27 ≤ 3^(3+i) at h
+    omega
+
+/-- The first sentence of Conjecture 1(ii) in OEIS A362861. -/
+theorem all_even_base_three_seven (n : Nat) (he : n%2=0) : ∃ xs : List Nat,
+    xs.Nodup ∧ (∀ x ∈ xs, ∃ a b : Nat, x=3^a+7^b) ∧ xs.sum=n := by
+  have hoff : ∀ c ∈ ([1,7] : List Nat), c ≤ 7 ∧ ∃ b : Nat, c=7^b := by
+    intro c hc
+    simp at hc
+    rcases hc with rfl | rfl
+    · exact ⟨by decide,0,by decide⟩
+    · exact ⟨by decide,1,by decide⟩
+  have result : ∀ m, 0 ≤ m → Representable (fun x => PowerSum 3 7 (2*x)) m :=
+    coverHalves (k:=3) (m:=7) (start:=3) (C:=7) (lo:=0) (hi:=20) (offsets:=[1,7])
+      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hoff
+      (by decide) (by decide) base37Seed
+  obtain ⟨l,hn,hgood,hs⟩ := result (n/2) (by omega)
+  refine ⟨l.map (fun x => 2*x),nodupMap hn (fun _ _ _ _ h => by omega),?_,?_⟩
+  · intro x hx
+    obtain ⟨y,hy,rfl⟩ := List.mem_map.mp hx
+    exact hgood y hy
+  · rw [sumDouble,hs]
+    omega
+
+end A362861
+
+#print axioms A362861.all_even_base_three_seven
